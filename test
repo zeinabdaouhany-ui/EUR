@@ -1,0 +1,469 @@
+import { useState } from "react";
+
+const REGS = [
+  { id: "GDPR",       name: "GDPR",         color: "#3b82f6" },
+  { id: "AI_ACT",     name: "AI Act",        color: "#8b5cf6" },
+  { id: "NIS2",       name: "NIS2",          color: "#ef4444" },
+  { id: "CRA",        name: "CRA",           color: "#f97316" },
+  { id: "DSA",        name: "DSA",           color: "#06b6d4" },
+  { id: "DMA",        name: "DMA",           color: "#0ea5e9" },
+  { id: "DORA",       name: "DORA",          color: "#10b981" },
+  { id: "MDR",        name: "MDR",           color: "#ec4899" },
+  { id: "IVDR",       name: "IVDR",          color: "#f43f5e" },
+  { id: "EIDAS",      name: "eIDAS",         color: "#a78bfa" },
+  { id: "DATA_ACT",   name: "Data Act",      color: "#22d3ee" },
+  { id: "DGA",        name: "DGA",           color: "#34d399" },
+  { id: "PSD2",       name: "PSD2",          color: "#fbbf24" },
+  { id: "RED",        name: "RED",           color: "#fb923c" },
+  { id: "GPSR",       name: "GPSR",          color: "#a3e635" },
+  { id: "CHIPS",      name: "Chips Act",     color: "#818cf8" },
+  { id: "ECODESIGN",  name: "Ecodesign",     color: "#4ade80" },
+  { id: "EHDS",       name: "EHDS",          color: "#f472b6" },
+  { id: "CLOUD_COC",  name: "Cloud CoC",     color: "#94a3b8" },
+];
+
+// Matrix: rows = cross-cutting themes, columns = regulations
+// 2 = core obligation, 1 = partial/relevant, 0 = not applicable
+const THEMES = [
+  {
+    id: "data_protection",
+    name: "Data Protection & Privacy",
+    icon: "🔒",
+    category: "DATA",
+    desc: "Personal data processing rules, data subject rights, lawful basis, DPO",
+    scores: { GDPR:2, AI_ACT:1, NIS2:1, CRA:1, DSA:1, DMA:1, DORA:1, MDR:1, IVDR:1, EIDAS:2, DATA_ACT:2, DGA:2, PSD2:1, RED:1, GPSR:0, CHIPS:0, ECODESIGN:0, EHDS:2, CLOUD_COC:2 },
+  },
+  {
+    id: "incident_reporting",
+    name: "Incident Reporting",
+    icon: "🚨",
+    category: "SECURITY",
+    desc: "Mandatory notification of breaches, incidents, and serious events to authorities",
+    scores: { GDPR:2, AI_ACT:2, NIS2:2, CRA:2, DSA:1, DMA:0, DORA:2, MDR:2, IVDR:2, EIDAS:1, DATA_ACT:0, DGA:0, PSD2:2, RED:0, GPSR:1, CHIPS:1, ECODESIGN:0, EHDS:1, CLOUD_COC:2 },
+  },
+  {
+    id: "risk_management",
+    name: "Risk Management",
+    icon: "⚠️",
+    category: "GOVERNANCE",
+    desc: "Formal risk assessment, risk classification, risk mitigation frameworks",
+    scores: { GDPR:2, AI_ACT:2, NIS2:2, CRA:2, DSA:1, DMA:1, DORA:2, MDR:2, IVDR:2, EIDAS:1, DATA_ACT:1, DGA:1, PSD2:2, RED:1, GPSR:2, CHIPS:1, ECODESIGN:1, EHDS:1, CLOUD_COC:2 },
+  },
+  {
+    id: "conformity_assessment",
+    name: "Conformity Assessment & CE Marking",
+    icon: "✅",
+    category: "COMPLIANCE",
+    desc: "Third-party or self-assessment, EU declaration of conformity, CE marking obligation",
+    scores: { GDPR:0, AI_ACT:2, NIS2:0, CRA:2, DSA:0, DMA:0, DORA:0, MDR:2, IVDR:2, EIDAS:1, DATA_ACT:0, DGA:0, PSD2:0, RED:2, GPSR:2, CHIPS:1, ECODESIGN:2, EHDS:1, CLOUD_COC:0 },
+  },
+  {
+    id: "transparency",
+    name: "Transparency & Explainability",
+    icon: "🔍",
+    category: "GOVERNANCE",
+    desc: "Disclosure obligations to users, authorities, and the public; algorithmic transparency",
+    scores: { GDPR:2, AI_ACT:2, NIS2:1, CRA:1, DSA:2, DMA:2, DORA:1, MDR:1, IVDR:1, EIDAS:1, DATA_ACT:2, DGA:2, PSD2:2, RED:0, GPSR:1, CHIPS:0, ECODESIGN:1, EHDS:2, CLOUD_COC:2 },
+  },
+  {
+    id: "technical_docs",
+    name: "Technical Documentation",
+    icon: "📋",
+    category: "COMPLIANCE",
+    desc: "Mandatory technical records, system logs, audit trails, product dossiers",
+    scores: { GDPR:1, AI_ACT:2, NIS2:1, CRA:2, DSA:1, DMA:1, DORA:2, MDR:2, IVDR:2, EIDAS:1, DATA_ACT:1, DGA:1, PSD2:1, RED:2, GPSR:2, CHIPS:0, ECODESIGN:2, EHDS:1, CLOUD_COC:2 },
+  },
+  {
+    id: "cybersecurity",
+    name: "Cybersecurity Requirements",
+    icon: "🛡️",
+    category: "SECURITY",
+    desc: "Security-by-design, vulnerability management, encryption, access controls",
+    scores: { GDPR:2, AI_ACT:1, NIS2:2, CRA:2, DSA:1, DMA:1, DORA:2, MDR:2, IVDR:2, EIDAS:2, DATA_ACT:1, DGA:1, PSD2:2, RED:2, GPSR:1, CHIPS:0, ECODESIGN:0, EHDS:2, CLOUD_COC:2 },
+  },
+  {
+    id: "supply_chain",
+    name: "Third-Party & Supply Chain",
+    icon: "🔗",
+    category: "GOVERNANCE",
+    desc: "Due diligence on suppliers, third-party risk, subcontractor obligations",
+    scores: { GDPR:2, AI_ACT:2, NIS2:2, CRA:2, DSA:1, DMA:1, DORA:2, MDR:2, IVDR:2, EIDAS:1, DATA_ACT:1, DGA:1, PSD2:1, RED:1, GPSR:2, CHIPS:2, ECODESIGN:1, EHDS:1, CLOUD_COC:2 },
+  },
+  {
+    id: "interoperability",
+    name: "Interoperability & Standards",
+    icon: "🔄",
+    category: "DATA",
+    desc: "Common standards, data portability, technical interfaces, API requirements",
+    scores: { GDPR:0, AI_ACT:1, NIS2:1, CRA:1, DSA:1, DMA:2, DORA:1, MDR:1, IVDR:1, EIDAS:2, DATA_ACT:2, DGA:2, PSD2:2, RED:2, GPSR:0, CHIPS:1, ECODESIGN:1, EHDS:2, CLOUD_COC:2 },
+  },
+  {
+    id: "market_surveillance",
+    name: "Market Surveillance & Supervision",
+    icon: "🏛️",
+    category: "COMPLIANCE",
+    desc: "Competent authority oversight, market monitoring, enforcement mechanisms",
+    scores: { GDPR:2, AI_ACT:2, NIS2:2, CRA:2, DSA:2, DMA:2, DORA:2, MDR:2, IVDR:2, EIDAS:1, DATA_ACT:2, DGA:2, PSD2:2, RED:2, GPSR:2, CHIPS:1, ECODESIGN:2, EHDS:1, CLOUD_COC:2 },
+  },
+  {
+    id: "penalties",
+    name: "Penalties & Fines",
+    icon: "⚖️",
+    category: "COMPLIANCE",
+    desc: "Administrative fines, periodic penalties, turnover-based sanctions",
+    scores: { GDPR:2, AI_ACT:2, NIS2:2, CRA:2, DSA:2, DMA:2, DORA:2, MDR:1, IVDR:1, EIDAS:1, DATA_ACT:2, DGA:2, PSD2:2, RED:1, GPSR:2, CHIPS:2, ECODESIGN:1, EHDS:1, CLOUD_COC:2 },
+  },
+  {
+    id: "user_rights",
+    name: "User / Individual Rights",
+    icon: "👤",
+    category: "GOVERNANCE",
+    desc: "Rights to access, erasure, portability, redress, and non-discrimination",
+    scores: { GDPR:2, AI_ACT:1, NIS2:0, CRA:0, DSA:2, DMA:2, DORA:0, MDR:1, IVDR:1, EIDAS:2, DATA_ACT:2, DGA:2, PSD2:2, RED:0, GPSR:1, CHIPS:0, ECODESIGN:0, EHDS:2, CLOUD_COC:1 },
+  },
+  {
+    id: "human_oversight",
+    name: "Human Oversight & Control",
+    icon: "🧠",
+    category: "GOVERNANCE",
+    desc: "Requirements for human review, intervention, override of automated decisions",
+    scores: { GDPR:2, AI_ACT:2, NIS2:0, CRA:0, DSA:2, DMA:1, DORA:1, MDR:2, IVDR:2, EIDAS:0, DATA_ACT:0, DGA:0, PSD2:1, RED:0, GPSR:1, CHIPS:0, ECODESIGN:0, EHDS:1, CLOUD_COC:0 },
+  },
+  {
+    id: "registration_notif",
+    name: "Registration & Notification to Authorities",
+    icon: "📝",
+    category: "COMPLIANCE",
+    desc: "Mandatory registration, notification before placing products or services on market",
+    scores: { GDPR:2, AI_ACT:2, NIS2:2, CRA:1, DSA:2, DMA:2, DORA:2, MDR:2, IVDR:2, EIDAS:2, DATA_ACT:1, DGA:2, PSD2:2, RED:1, GPSR:1, CHIPS:2, ECODESIGN:1, EHDS:2, CLOUD_COC:2 },
+  },
+  {
+    id: "data_governance",
+    name: "Data Governance & Quality",
+    icon: "🗄️",
+    category: "DATA",
+    desc: "Data quality requirements, governance frameworks, lifecycle management",
+    scores: { GDPR:2, AI_ACT:2, NIS2:0, CRA:0, DSA:1, DMA:1, DORA:1, MDR:1, IVDR:1, EIDAS:1, DATA_ACT:2, DGA:2, PSD2:1, RED:0, GPSR:0, CHIPS:0, ECODESIGN:0, EHDS:2, CLOUD_COC:2 },
+  },
+];
+
+const CATEGORIES = {
+  DATA:       { label: "Data",       color: "#3b82f6", bg: "#1e3a5f" },
+  SECURITY:   { label: "Security",  color: "#ef4444", bg: "#4c1d1d" },
+  GOVERNANCE: { label: "Governance",color: "#a78bfa", bg: "#2e1b4e" },
+  COMPLIANCE: { label: "Compliance",color: "#10b981", bg: "#0f3327" },
+};
+
+const CELL_STYLES = {
+  2: { bg: "#166534", border: "#22c55e", symbol: "●", label: "Core" },
+  1: { bg: "#1e3a5f", border: "#60a5fa", symbol: "◐", label: "Partial" },
+  0: { bg: "#111827", border: "#1f2937", symbol: "·", label: "N/A" },
+};
+
+export default function EUMatrix() {
+  const [hoveredTheme, setHoveredTheme] = useState(null);
+  const [hoveredReg, setHoveredReg] = useState(null);
+  const [selectedCell, setSelectedCell] = useState(null);
+  const [filterCat, setFilterCat] = useState("ALL");
+  const [view, setView] = useState("matrix"); // matrix | heatmap
+
+  const filteredThemes = filterCat === "ALL"
+    ? THEMES
+    : THEMES.filter(t => t.category === filterCat);
+
+  // Count how many regs each theme touches (core only)
+  const themeScore = (theme) => Object.values(theme.scores).filter(v => v === 2).length;
+  // Count how many themes each reg touches (core only)
+  const regScore = (regId) => THEMES.filter(t => t.scores[regId] === 2).length;
+
+  const cell = selectedCell;
+
+  return (
+    <div style={{
+      minHeight: "100vh",
+      background: "#030712",
+      fontFamily: "'JetBrains Mono', 'Courier New', monospace",
+      color: "#f1f5f9",
+      padding: "24px",
+    }}>
+      {/* Header */}
+      <div style={{ marginBottom: "28px" }}>
+        <div style={{ fontSize: "10px", color: "#64748b", letterSpacing: "0.2em", marginBottom: "6px" }}>
+          DIGITAL VALUE ARCHITECT · ZEINAB DAOUHANY BOVY
+        </div>
+        <h1 style={{ fontSize: "22px", fontWeight: "800", margin: "0 0 6px 0", color: "#f8fafc", fontFamily: "Georgia, serif", letterSpacing: "-0.02em" }}>
+          EU Regulatory Cross-Reference Matrix
+        </h1>
+        <p style={{ fontSize: "12px", color: "#64748b", margin: 0 }}>
+          15 recurrent themes × 19 regulations — hover cells to explore obligations
+        </p>
+      </div>
+
+      {/* Legend + Filters */}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px", flexWrap: "wrap", gap: "12px" }}>
+        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+          {["ALL", "DATA", "SECURITY", "GOVERNANCE", "COMPLIANCE"].map(cat => (
+            <button
+              key={cat}
+              onClick={() => setFilterCat(cat)}
+              style={{
+                padding: "5px 12px",
+                fontSize: "10px",
+                letterSpacing: "0.1em",
+                borderRadius: "4px",
+                border: "1px solid",
+                cursor: "pointer",
+                background: filterCat === cat
+                  ? (cat === "ALL" ? "#374151" : CATEGORIES[cat]?.bg || "#374151")
+                  : "transparent",
+                borderColor: filterCat === cat
+                  ? (cat === "ALL" ? "#6b7280" : CATEGORIES[cat]?.color || "#6b7280")
+                  : "#1f2937",
+                color: filterCat === cat
+                  ? (cat === "ALL" ? "#f1f5f9" : CATEGORIES[cat]?.color || "#f1f5f9")
+                  : "#4b5563",
+              }}
+            >
+              {cat}
+            </button>
+          ))}
+        </div>
+        <div style={{ display: "flex", gap: "16px", fontSize: "11px", color: "#6b7280" }}>
+          {[2, 1, 0].map(v => (
+            <span key={v} style={{ display: "flex", alignItems: "center", gap: "5px" }}>
+              <span style={{
+                width: "12px", height: "12px", borderRadius: "2px", display: "inline-block",
+                background: CELL_STYLES[v].bg, border: `1px solid ${CELL_STYLES[v].border}`
+              }} />
+              {CELL_STYLES[v].label}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      {/* Info card when cell selected */}
+      {cell && (
+        <div style={{
+          background: "#0f172a",
+          border: "1px solid #1e3a5f",
+          borderRadius: "10px",
+          padding: "16px 20px",
+          marginBottom: "20px",
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "flex-start",
+          gap: "20px",
+          flexWrap: "wrap",
+        }}>
+          <div>
+            <div style={{ fontSize: "10px", color: "#64748b", letterSpacing: "0.12em", marginBottom: "5px" }}>SELECTED</div>
+            <div style={{ fontSize: "15px", fontWeight: "bold", color: "#f1f5f9", fontFamily: "Georgia, serif" }}>
+              {REGS.find(r => r.id === cell.reg)?.name} × {THEMES.find(t => t.id === cell.theme)?.name}
+            </div>
+            <div style={{ fontSize: "12px", color: "#94a3b8", marginTop: "4px" }}>
+              {THEMES.find(t => t.id === cell.theme)?.desc}
+            </div>
+          </div>
+          <div style={{
+            fontSize: "13px", fontWeight: "bold", color: CELL_STYLES[cell.score].border,
+            background: CELL_STYLES[cell.score].bg,
+            border: `1px solid ${CELL_STYLES[cell.score].border}`,
+            padding: "6px 14px", borderRadius: "6px", whiteSpace: "nowrap",
+          }}>
+            {cell.score === 2 ? "CORE OBLIGATION" : cell.score === 1 ? "PARTIAL SCOPE" : "NOT APPLICABLE"}
+          </div>
+          <button onClick={() => setSelectedCell(null)} style={{ background: "none", border: "none", color: "#4b5563", cursor: "pointer", fontSize: "16px" }}>✕</button>
+        </div>
+      )}
+
+      {/* Matrix Table */}
+      <div style={{ overflowX: "auto" }}>
+        <table style={{ borderCollapse: "collapse", width: "100%", minWidth: "900px" }}>
+          <thead>
+            <tr>
+              {/* Theme header cell */}
+              <th style={{
+                width: "220px", minWidth: "220px", padding: "8px 12px",
+                textAlign: "left", fontSize: "9px", color: "#475569",
+                letterSpacing: "0.15em", borderBottom: "1px solid #1e293b",
+                background: "#030712", position: "sticky", left: 0, zIndex: 2,
+              }}>
+                THEME / REGULATION →
+              </th>
+              {REGS.map(reg => (
+                <th key={reg.id}
+                  onMouseEnter={() => setHoveredReg(reg.id)}
+                  onMouseLeave={() => setHoveredReg(null)}
+                  style={{
+                    padding: "6px 4px",
+                    textAlign: "center",
+                    borderBottom: "1px solid #1e293b",
+                    background: hoveredReg === reg.id ? "#0f172a" : "#030712",
+                    transition: "background 0.15s",
+                    cursor: "default",
+                    minWidth: "52px",
+                  }}
+                >
+                  <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "4px" }}>
+                    <div style={{
+                      fontSize: "9px", fontWeight: "bold", color: reg.color,
+                      letterSpacing: "0.05em", writingMode: "vertical-rl",
+                      transform: "rotate(180deg)", height: "70px",
+                      display: "flex", alignItems: "center",
+                    }}>
+                      {reg.name}
+                    </div>
+                    <div style={{
+                      fontSize: "9px", color: "#475569",
+                      background: "#0f172a", borderRadius: "3px",
+                      padding: "1px 4px",
+                    }}>
+                      {regScore(reg.id)}
+                    </div>
+                  </div>
+                </th>
+              ))}
+              <th style={{ padding: "6px 8px", textAlign: "center", borderBottom: "1px solid #1e293b", fontSize: "9px", color: "#475569" }}>
+                CORE COUNT
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {filteredThemes.map((theme, ti) => {
+              const cat = CATEGORIES[theme.category];
+              return (
+                <tr
+                  key={theme.id}
+                  onMouseEnter={() => setHoveredTheme(theme.id)}
+                  onMouseLeave={() => setHoveredTheme(null)}
+                  style={{
+                    background: hoveredTheme === theme.id ? "#0a1628" : ti % 2 === 0 ? "#030712" : "#060d1a",
+                    transition: "background 0.15s",
+                  }}
+                >
+                  {/* Theme label */}
+                  <td style={{
+                    padding: "8px 12px",
+                    borderBottom: "1px solid #0f172a",
+                    position: "sticky", left: 0, zIndex: 1,
+                    background: hoveredTheme === theme.id ? "#0a1628" : ti % 2 === 0 ? "#030712" : "#060d1a",
+                  }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                      <span style={{ fontSize: "14px" }}>{theme.icon}</span>
+                      <div>
+                        <div style={{ fontSize: "11px", fontWeight: "bold", color: "#e2e8f0", fontFamily: "Georgia, serif" }}>
+                          {theme.name}
+                        </div>
+                        <div style={{
+                          display: "inline-block",
+                          fontSize: "8px", padding: "1px 6px", borderRadius: "3px",
+                          background: cat.bg, color: cat.color, marginTop: "2px",
+                          letterSpacing: "0.1em",
+                        }}>
+                          {cat.label}
+                        </div>
+                      </div>
+                    </div>
+                  </td>
+                  {/* Cells */}
+                  {REGS.map(reg => {
+                    const score = theme.scores[reg.id] ?? 0;
+                    const cs = CELL_STYLES[score];
+                    const isHighlighted = hoveredReg === reg.id || hoveredTheme === theme.id;
+                    return (
+                      <td
+                        key={reg.id}
+                        onClick={() => setSelectedCell({ reg: reg.id, theme: theme.id, score })}
+                        style={{
+                          padding: "4px",
+                          textAlign: "center",
+                          borderBottom: "1px solid #0f172a",
+                          cursor: score > 0 ? "pointer" : "default",
+                        }}
+                      >
+                        <div style={{
+                          width: "28px", height: "28px", borderRadius: "5px",
+                          background: isHighlighted && score > 0 ? cs.bg : score > 0 ? cs.bg : "#0a0f1e",
+                          border: `1px solid ${isHighlighted ? cs.border : score > 0 ? cs.border + "88" : "#1f2937"}`,
+                          display: "flex", alignItems: "center", justifyContent: "center",
+                          margin: "0 auto",
+                          transition: "all 0.1s",
+                          transform: isHighlighted && score > 0 ? "scale(1.1)" : "scale(1)",
+                          fontSize: score === 2 ? "14px" : score === 1 ? "12px" : "10px",
+                          color: score === 2 ? "#4ade80" : score === 1 ? "#60a5fa" : "#1f2937",
+                        }}>
+                          {cs.symbol}
+                        </div>
+                      </td>
+                    );
+                  })}
+                  {/* Row total */}
+                  <td style={{
+                    textAlign: "center",
+                    borderBottom: "1px solid #0f172a",
+                    padding: "4px 8px",
+                  }}>
+                    <div style={{
+                      fontSize: "12px", fontWeight: "bold",
+                      color: themeScore(theme) >= 12 ? "#4ade80" : themeScore(theme) >= 8 ? "#60a5fa" : "#f59e0b",
+                    }}>
+                      {themeScore(theme)}/{REGS.length}
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Bottom Summary */}
+      <div style={{ marginTop: "28px", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "14px" }}>
+        {/* Top 3 most universal themes */}
+        <div style={{ background: "#0a0f1e", border: "1px solid #1e293b", borderRadius: "10px", padding: "16px" }}>
+          <div style={{ fontSize: "9px", color: "#64748b", letterSpacing: "0.15em", marginBottom: "10px" }}>TOP UNIVERSAL THEMES</div>
+          {[...THEMES].sort((a, b) => themeScore(b) - themeScore(a)).slice(0, 4).map(t => (
+            <div key={t.id} style={{ display: "flex", justifyContent: "space-between", marginBottom: "8px" }}>
+              <span style={{ fontSize: "11px", color: "#cbd5e1" }}>{t.icon} {t.name}</span>
+              <span style={{ fontSize: "11px", color: "#4ade80", fontWeight: "bold" }}>{themeScore(t)}</span>
+            </div>
+          ))}
+        </div>
+        {/* Top regs by theme coverage */}
+        <div style={{ background: "#0a0f1e", border: "1px solid #1e293b", borderRadius: "10px", padding: "16px" }}>
+          <div style={{ fontSize: "9px", color: "#64748b", letterSpacing: "0.15em", marginBottom: "10px" }}>MOST DEMANDING REGULATIONS</div>
+          {[...REGS].sort((a, b) => regScore(b.id) - regScore(a.id)).slice(0, 5).map(r => (
+            <div key={r.id} style={{ display: "flex", justifyContent: "space-between", marginBottom: "8px" }}>
+              <span style={{ fontSize: "11px", color: r.color, fontWeight: "bold" }}>{r.name}</span>
+              <span style={{ fontSize: "11px", color: "#94a3b8" }}>{regScore(r.id)}/{THEMES.length} themes</span>
+            </div>
+          ))}
+        </div>
+        {/* Categories legend */}
+        <div style={{ background: "#0a0f1e", border: "1px solid #1e293b", borderRadius: "10px", padding: "16px" }}>
+          <div style={{ fontSize: "9px", color: "#64748b", letterSpacing: "0.15em", marginBottom: "10px" }}>THEME CATEGORIES</div>
+          {Object.entries(CATEGORIES).map(([key, val]) => (
+            <div key={key} style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "8px" }}>
+              <div style={{ width: "10px", height: "10px", borderRadius: "2px", background: val.bg, border: `1px solid ${val.color}` }} />
+              <span style={{ fontSize: "11px", color: val.color }}>{val.label}</span>
+              <span style={{ fontSize: "10px", color: "#475569" }}>
+                {THEMES.filter(t => t.category === key).length} themes
+              </span>
+            </div>
+          ))}
+        </div>
+        {/* Consulting Note */}
+        <div style={{ background: "#0a0f1e", border: "1px solid rgba(167,139,250,0.3)", borderRadius: "10px", padding: "16px" }}>
+          <div style={{ fontSize: "9px", color: "#a78bfa", letterSpacing: "0.15em", marginBottom: "8px" }}>CONSULTANT INSIGHT</div>
+          <p style={{ fontSize: "11px", color: "#94a3b8", margin: 0, lineHeight: "1.6", fontStyle: "italic", fontFamily: "Georgia, serif" }}>
+            Market Surveillance, Penalties, and Registration appear in nearly every regulation. These are your fastest entry points for a compliance audit engagement with any client.
+          </p>
+        </div>
+      </div>
+
+      <div style={{ marginTop: "20px", fontSize: "9px", color: "#1e293b", textAlign: "right" }}>
+        © Zeinab Daouhany Bovy · Digital Value Architect · EU Compliance Navigator
+      </div>
+    </div>
+  );
+}
